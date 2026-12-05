@@ -56,6 +56,10 @@ jobs:
             echo "market=all" >> "$GITHUB_OUTPUT"
           fi
 
+      # 대기열에서 기다리는 동안 다른 실행이 결과를 올렸을 수 있으니 최신 상태에서 시작
+      - name: 최신 데이터 받기
+        run: git pull --ff-only
+
       - name: 분석
         env:
           KRX_ID: ${{ secrets.KRX_ID }}
@@ -74,7 +78,9 @@ jobs:
           fi
           git commit -m "데이터 갱신 ($(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M'))"
           for i in 1 2 3; do
-            git pull --rebase && git push && exit 0
+            # 충돌하면 방금 계산한 결과(더 최신)를 우선
+            git pull --rebase -X theirs && git push && exit 0
+            git rebase --abort 2>/dev/null || true
             sleep 5
           done
           exit 1
