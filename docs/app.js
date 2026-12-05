@@ -283,7 +283,7 @@ function renderPicks(d) {
   }).join("");
   return `
     <h1>${q ? "검색 결과" : `한 달 뒤가 기대되는 ${L.picks.length}종목`}</h1>
-    <p class="lead">${q ? `전체 ${total}종목 중에서 찾았어요.` : `대상 ${total}종목을 ${esc(L.winner)} 방식으로 순위를 매겼어요. 과거 검증에서 더 잘 맞았던 방식이에요.`}</p>
+    <p class="lead">${q ? `전체 ${total}종목 중에서 찾았어요.` : `대상 ${total}종목을 ${esc(L.winner)} 방식으로 순위를 매겼어요.${L.warning ? "" : " 과거 검증에서 순위를 더 잘 맞혔던 방식이에요."}`}</p>
     ${L.warning ? `<div class="banner">${esc(L.warning)}</div>` : ""}
     <input class="search" type="search" placeholder="종목 이름이나 코드로 찾기" value="${esc(S.query)}" aria-label="종목 검색">
     <ul class="list">${rows || `<li class="empty">"${esc(S.query)}"에 맞는 종목이 없어요.</li>`}</ul>
@@ -414,6 +414,13 @@ function sellSheet(d, h) {
 }
 
 // ---------- 화면: 성적표 ----------
+// IC의 t값: 2 이상이면 통계적으로 의미 있는 수준
+function trust(t) {
+  if (t == null || isNaN(t)) return "-";
+  if (t >= 2) return '<b class="used">높음</b>';
+  if (t >= 1) return "보통";
+  return '<span class="muted">낮음</span>';
+}
 function renderRecord(d) {
   const L = d.latest, names = Object.keys(L.summaries);
   const row = (label, f) => `<tr><td>${label}</td>${names.map((n) => `<td class="num">${f(L.summaries[n])}</td>`).join("")}</tr>`;
@@ -435,14 +442,18 @@ function renderRecord(d) {
         ${row("시장 평균", (s) => pct(s.ann_mkt))}
         ${row("연평균 초과수익", (s) => `<b class="${cls(s.ann_excess)}">${pct(s.ann_excess)}</b>`)}
         ${row("예측 상관(IC)", (s) => (s.ic_mean == null ? "-" : s.ic_mean.toFixed(3)))}
+        ${row("믿을 만한 정도", (s) => trust(s.ic_t))}
       </tbody>
     </table>
+    ${L.warning ? `<div class="banner">${esc(L.warning)}</div>` : ""}
     <h2>누적 수익</h2>
     ${lineChart(series, { height: 200, baseline: 0, fmt: (v) => `${Math.round(v)}%` })}
     <h2>읽는 법</h2>
     <ul class="explain">
       <li>적중률: 뽑은 종목 중 다음 달 시장 평균보다 더 오른 비율이에요. 50%를 조금만 넘어도 의미가 있어요.</li>
       <li>예측 상관(IC): 0보다 크면 예측력이 있고, 0.03 이상이면 양호해요.</li>
+      <li>믿을 만한 정도: 예측 상관이 매달 꾸준했는지 본 거예요. "낮음"이면 과거 성적이 운이었을 수 있어요.</li>
+      <li>연평균 초과수익은 크게 오른 몇 종목 때문에 부풀려지기 쉬워요. 적중률과 믿을 만한 정도를 함께 보세요.</li>
       ${(L.notes || []).map((n) => `<li>${esc(n)}</li>`).join("")}
       <li>과거에 통한 패턴이 앞으로도 통한다는 보장은 없어요. 20종목에 나눠 담는 것을 전제로 한 결과예요.</li>
     </ul>`;
