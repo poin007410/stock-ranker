@@ -70,8 +70,35 @@ def _basic(years: int) -> MarketData:
     )
 
 
+def check_krx_login() -> None:
+    """KRX 로그인을 직접 시도해서, 실패하면 KRX가 알려준 사유를 담아 예외를 낸다.
+    (pykrx는 실패 사유를 보여주지 않아서 원인을 알 수 없기 때문)"""
+    import requests
+    from pykrx.website.comm.auth import LOGIN_PAGE, LOGIN_URL, USER_AGENT, warmup_krx_session
+
+    sess = requests.Session()
+    warmup_krx_session(sess)
+    payload = {"mbrNm": "", "telNo": "", "di": "", "certType": "",
+               "mbrId": os.environ["KRX_ID"], "pw": os.environ["KRX_PW"]}
+    headers = {"User-Agent": USER_AGENT, "Referer": LOGIN_PAGE}
+    resp = sess.post(LOGIN_URL, data=payload, headers=headers, timeout=15)
+    try:
+        data = resp.json()
+    except ValueError:
+        raise RuntimeError(f"KRX 로그인 응답을 읽을 수 없음 (HTTP {resp.status_code}). 해외 접속 차단일 수 있습니다.")
+    code, msg = data.get("_error_code", ""), data.get("_error_message", "")
+    if code == "CD011":  # 다른 곳에서 로그인 중 → 이어서 로그인
+        payload["skipDup"] = "Y"
+        data = sess.post(LOGIN_URL, data=payload, headers=headers, timeout=15).json()
+        code, msg = data.get("_error_code", ""), data.get("_error_message", "")
+    print(f"[국내/확장] KRX 로그인 응답: {code} {msg}", flush=True)
+    if code != "CD001":
+        raise RuntimeError(f"KRX 로그인 실패 - KRX 응답: {msg or '사유 없음'} ({code or 'HTTP ' + str(resp.status_code)})")
+
+
 def _krx(years: int) -> MarketData:
     """pykrx(로그인 필요)로 시점별 범위와 재무지표를 만든다."""
+    check_krx_login()
     from pykrx import stock
     import FinanceDataReader as fdr
 

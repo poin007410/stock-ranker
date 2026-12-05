@@ -71,6 +71,7 @@ def test_kr_krx_mode_loader(monkeypatch):
     monkeypatch.setenv("KRX_PW", "y")
     from stock_ranker.core.features import build_dataset
     from stock_ranker.markets import kr
+    monkeypatch.setattr(kr, "check_krx_login", lambda: None)
     md = kr.load(years=2)
     assert md.fundamentals is not None and "확장 모드" in md.notes[0]
     d = md.close.index[-1]
@@ -94,5 +95,6 @@ def test_kr_krx_failure_falls_back(monkeypatch):
     monkeypatch.setenv("KRX_ID", "x")
     monkeypatch.setenv("KRX_PW", "y")
     from stock_ranker.markets import kr
+    monkeypatch.setattr(kr, "check_krx_login", lambda: None)
     md = kr.load(years=1)
     assert md.fundamentals is None and "실패" in md.notes[0]
