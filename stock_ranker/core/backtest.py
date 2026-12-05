@@ -75,14 +75,21 @@ def summarize(res: pd.DataFrame) -> dict:
     )
 
 
+WEAK_IC = 0.01
+
+
 def pick_winner(summaries: dict[str, dict]) -> tuple[str, str | None]:
-    """IC가 양수인 모델 중 거래비용 반영 연환산 초과수익이 가장 큰 것. 없으면 점수표 + 경고."""
-    ok = {k: v for k, v in summaries.items()
-          if pd.notna(v.get("ic_mean")) and v["ic_mean"] > 0 and pd.notna(v.get("ann_excess"))}
-    if not ok:
+    """예측 상관(IC)이 가장 높은 방식. 수익률 평균은 몇 개의 대박 종목에 크게 흔들리므로
+    순위를 얼마나 잘 맞혔는지(IC)로 고른다. IC가 약하면 경고를 함께 돌려준다."""
+    ok = {k: v for k, v in summaries.items() if pd.notna(v.get("ic_mean"))}
+    if not ok or max(v["ic_mean"] for v in ok.values()) <= 0:
         return "점수표", ("두 방식 모두 과거 검증에서 예측력이 확인되지 않았습니다. "
                        "기본값으로 점수표 결과를 보여주지만, 참고 가치가 낮습니다.")
-    return max(ok, key=lambda k: ok[k]["ann_excess"]), None
+    best = max(ok, key=lambda k: ok[k]["ic_mean"])
+    if ok[best]["ic_mean"] < WEAK_IC:
+        return best, ("과거 검증에서 예측력이 매우 약하게 나왔습니다(예측 상관 0.01 미만). "
+                      "순위는 참고만 하시고, 이 순위만 믿고 투자하지 마세요.")
+    return best, None
 
 
 def _reasons(row: pd.Series, k: int = 3) -> str:

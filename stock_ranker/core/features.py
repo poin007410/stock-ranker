@@ -13,7 +13,7 @@ TOP_Q = 0.8     # 상위 20%를 '좋은 종목'으로 정의
 
 PRICE_FEATURES = [
     "ret_1m", "ret_3m", "ret_6m", "mom_12_1", "vol_20", "vol_60", "high_52w",
-    "ma20", "ma60", "ma120", "rsi14", "value_trend", "liquidity",
+    "ma20", "ma60", "ma120", "rsi14", "value_trend",
 ]
 FUND_FEATURES = ["earnings_yield", "book_yield", "div_yield", "log_mcap"]
 
@@ -31,7 +31,6 @@ FEATURE_TEXT = {
     "ma120": ("120일 이동평균 위", +1),
     "rsi14": ("RSI 강세", +1),
     "value_trend": ("최근 거래대금 증가", +1),
-    "liquidity": ("거래대금 큼", +1),
     "earnings_yield": ("이익 대비 저평가(PER 낮음)", +1),
     "book_yield": ("자산 대비 저평가(PBR 낮음)", +1),
     "div_yield": ("배당수익률 높음", +1),
@@ -67,9 +66,10 @@ def _price_features(close: pd.DataFrame, value: pd.DataFrame) -> dict[str, pd.Da
     up = r.clip(lower=0).rolling(14, min_periods=12).mean()
     dn = (-r.clip(upper=0)).rolling(14, min_periods=12).mean()
     f["rsi14"] = 100 - 100 / (1 + up / dn.replace(0, np.nan))
+    # 거래대금 '크기' 자체는 지표로 쓰지 않는다: 현재 큰 종목 목록으로 과거를 보면
+    # '그때 작았던 종목'이 미래에 크게 오른 것처럼 보이는 착시를 모델이 배워버린다.
     v20 = value.rolling(20, min_periods=10).mean()
     f["value_trend"] = v20 / value.rolling(120, min_periods=60).mean()
-    f["liquidity"] = np.log(v20.where(v20 > 0))
     return f
 
 
@@ -91,9 +91,13 @@ def build_dataset(md: MarketData, dates: list[pd.Timestamp] | None = None) -> pd
     fund_dates = sorted(fund.index.get_level_values(0).unique()) if fund is not None else []
     fund_cols = [f for f in FUND_FEATURES if fund is not None and f in fund.columns]
 
+    liq = value.rolling(60, min_periods=40).mean() if md.dynamic_top else None
+
     frames = []
     for d in dates:
         members = md.members(d)
+        if liq is not None and members:
+            members = liq.loc[d, members].dropna().nlargest(md.dynamic_top).index.tolist()
         if not members:
             continue
         pos = idx.get_loc(d)

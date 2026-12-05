@@ -48,3 +48,12 @@ def test_fundamentals_merged():
     ds = build_dataset(md)
     assert "r_earnings_yield" in ds.columns
     assert ds["r_earnings_yield"].notna().mean() > 0.8
+
+
+def test_dynamic_universe_uses_then_liquidity():
+    md = make_market(n_tickers=30, n_days=600)
+    md.value.iloc[:, :10] *= 100       # 앞의 10종목이 거래대금 최상위
+    md.dynamic_top = 10
+    ds = build_dataset(md)
+    d = ds.index.get_level_values(0).unique()[-1]
+    assert set(ds.loc[d].index) == set(md.close.columns[:10])

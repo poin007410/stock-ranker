@@ -55,10 +55,17 @@ def test_winner_fallback_when_no_positive_ic():
     assert name == "점수표" and warn
 
 
-def test_winner_by_excess_among_positive_ic():
-    s = {"점수표": {"ic_mean": 0.02, "ann_excess": 0.03},
-         "머신러닝": {"ic_mean": 0.03, "ann_excess": 0.05}}
-    assert bt.pick_winner(s) == ("머신러닝", None)
+def test_winner_by_ic():
+    s = {"점수표": {"ic_mean": 0.04, "ann_excess": 0.03},
+         "머신러닝": {"ic_mean": 0.03, "ann_excess": 0.30}}
+    assert bt.pick_winner(s) == ("점수표", None)
+
+
+def test_weak_ic_warns():
+    s = {"점수표": {"ic_mean": 0.003, "ann_excess": -0.1},
+         "머신러닝": {"ic_mean": 0.007, "ann_excess": 0.39}}
+    name, warn = bt.pick_winner(s)
+    assert name == "머신러닝" and "약하게" in warn
 
 
 def test_current_picks_latest_date_with_reasons():

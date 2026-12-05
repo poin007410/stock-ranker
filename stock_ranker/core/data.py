@@ -17,6 +17,9 @@ class MarketData:
     fundamentals: pd.DataFrame | None = None  # (date, ticker) 인덱스, 재무지표 열
     notes: list[str] = field(default_factory=list)  # 리포트에 표시할 한계/모드 설명
     failed: int = 0                  # 다운로드 실패 종목 수
+    # 현재 종목 목록으로 과거를 검증할 때의 착시(생존 편향)를 줄이기 위해,
+    # 각 시점에 그 당시 거래대금 상위 N종목만 대상으로 삼는다. None이면 사용 안 함.
+    dynamic_top: int | None = None
 
     def members(self, date: pd.Timestamp) -> list[str]:
         """해당 날짜의 투자 대상 종목(그날 가격이 있는 종목만)."""

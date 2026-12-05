@@ -53,9 +53,11 @@ def load(years: int = 10) -> MarketData:
     return MarketData(
         market="US", close=close, value=close * vol, names=dict(zip(lst["Symbol"], lst["Name"])),
         universe=[t for t in tickers if t in close.columns], cost=COST, failed=failed,
+        dynamic_top=350,
         notes=[
             "미국은 과거 시점의 재무지표(PER 등)를 무료로 정확히 구할 수 없어 주가·거래량 지표만 사용했습니다.",
             "현재 S&P 500 종목으로 과거를 검증했기 때문에, 그동안 지수에서 빠진 종목은 제외되어 있습니다. "
-            "이 때문에 과거 성과가 실제보다 약간 좋게 나올 수 있습니다(생존 편향).",
+            "이 때문에 과거 성과가 실제보다 좋게 나올 수 있습니다(생존 편향). "
+            "이를 줄이려고 각 시점에 그 당시 거래대금 상위 350종목만 대상으로 삼았습니다.",
         ],
     )

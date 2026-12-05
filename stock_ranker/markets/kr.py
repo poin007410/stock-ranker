@@ -60,10 +60,12 @@ def _basic(years: int) -> MarketData:
     return MarketData(
         market="KR", close=close, value=value, names=names,
         universe=[c for c in codes if c in close.columns], cost=COST, failed=len(failed),
+        dynamic_top=200,
         notes=[
             "기본 모드: 주가·거래량 지표만 사용했습니다. KRX 계정을 설정하면 PER·PBR·배당 지표가 추가됩니다 (README 참고).",
             "현재 시가총액 상위 300종목으로 과거를 검증했기 때문에, 그동안 상장폐지되거나 작아진 종목은 빠져 있습니다. "
-            "이 때문에 과거 성과가 실제보다 약간 좋게 나올 수 있습니다(생존 편향).",
+            "이 때문에 과거 성과가 실제보다 좋게 나올 수 있습니다(생존 편향). "
+            "이를 줄이려고 각 시점에 그 당시 거래대금 상위 200종목만 대상으로 삼았습니다.",
         ],
     )
 
