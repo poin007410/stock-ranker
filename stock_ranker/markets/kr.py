@@ -76,10 +76,15 @@ def check_krx_login() -> None:
     import requests
     from pykrx.website.comm.auth import LOGIN_PAGE, LOGIN_URL, USER_AGENT, warmup_krx_session
 
+    raw_id, raw_pw = os.environ["KRX_ID"], os.environ["KRX_PW"]
+    kid, kpw = raw_id.strip(), raw_pw.strip()
+    # 붙여넣기로 섞인 공백·줄바꿈 제거 (pykrx도 같은 값을 쓰도록 환경변수도 고침)
+    os.environ["KRX_ID"], os.environ["KRX_PW"] = kid, kpw
+    print(f"[국내/확장] 아이디 {len(kid)}자 (공백 제거 전 {len(raw_id)}자), "
+          f"비밀번호 {len(kpw)}자 (공백 제거 전 {len(raw_pw)}자), 아이디에 @ 포함: {'@' in kid}", flush=True)
     sess = requests.Session()
     warmup_krx_session(sess)
-    payload = {"mbrNm": "", "telNo": "", "di": "", "certType": "",
-               "mbrId": os.environ["KRX_ID"], "pw": os.environ["KRX_PW"]}
+    payload = {"mbrNm": "", "telNo": "", "di": "", "certType": "", "mbrId": kid, "pw": kpw}
     headers = {"User-Agent": USER_AGENT, "Referer": LOGIN_PAGE}
     resp = sess.post(LOGIN_URL, data=payload, headers=headers, timeout=15)
     try:
