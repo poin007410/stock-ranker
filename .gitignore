@@ -1,0 +1,5 @@
+/data/
+/reports/
+krx_account.txt
+__pycache__/
+.pytest_cache/

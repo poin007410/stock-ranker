@@ -1,0 +1,96 @@
+name: 추천 종목 갱신
+
+on:
+  schedule:
+    - cron: "40 7 * * 1-5"    # 국내: 평일 16:40 (한국시간)
+    - cron: "0 22 * * 1-5"    # 미국: 화~토 07:00 (한국시간, 미국 장 마감 후)
+  push:                       # 코드를 처음 올리거나 고치면 바로 한 번 분석
+    branches: [main]
+    paths: ["stock_ranker/**", "update_site.py", "requirements.txt", ".github/workflows/**", "docs/**", "!docs/data/**"]
+  workflow_dispatch:
+    inputs:
+      market:
+        description: "kr=국내, us=미국, all=둘 다"
+        required: true
+        default: "all"
+        type: choice
+        options: [all, kr, us]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update-site
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 라이브러리 설치
+        run: pip install -r requirements.txt
+
+      - name: 시장 선택
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "market=${{ inputs.market }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "40 7 * * 1-5" ]; then
+            echo "market=kr" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 22 * * 1-5" ]; then
+            echo "market=us" >> "$GITHUB_OUTPUT"
+          else
+            echo "market=all" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 분석
+        env:
+          KRX_ID: ${{ secrets.KRX_ID }}
+          KRX_PW: ${{ secrets.KRX_PW }}
+        run: python update_site.py ${{ steps.pick.outputs.market }}
+
+      - name: 결과 저장
+        if: always()
+        run: |
+          git config user.name "stock-bot"
+          git config user.email "stock-bot@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then
+            echo "변경 없음"
+            exit 0
+          fi
+          git commit -m "데이터 갱신 ($(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M'))"
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1
+
+      # 봇이 올린 커밋으로는 사이트가 자동 갱신되지 않으므로 여기서 직접 배포
+      - name: 사이트 배포 준비
+        if: always()
+        uses: actions/configure-pages@v5
+
+      - name: 사이트 파일 올리기
+        if: always()
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: 사이트 배포
+        id: deploy
+        if: always()
+        uses: actions/deploy-pages@v4
