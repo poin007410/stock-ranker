@@ -96,7 +96,7 @@ def check_krx_login() -> None:
         payload["skipDup"] = "Y"
         data = sess.post(LOGIN_URL, data=payload, headers=headers, timeout=15).json()
         code, msg = data.get("_error_code", ""), data.get("_error_message", "")
-    print(f"[국내/확장] KRX 로그인 응답: {code} {msg}", flush=True)
+    print(f"[국내/확장] KRX 로그인 응답: {code} {msg} (아이디 길이 {len(os.environ['KRX_ID'])}자)", flush=True)
     if code != "CD001":
         raise RuntimeError(f"KRX 로그인 실패 - KRX 응답: {msg or '사유 없음'} ({code or 'HTTP ' + str(resp.status_code)})")
 
@@ -156,6 +156,9 @@ def _krx(years: int) -> MarketData:
 
 
 def load(years: int = 10) -> MarketData:
+    for k in ("KRX_ID", "KRX_PW"):  # 붙여넣을 때 섞인 앞뒤 공백·줄바꿈 제거
+        if os.environ.get(k):
+            os.environ[k] = os.environ[k].strip()
     if os.environ.get("KRX_ID") and os.environ.get("KRX_PW"):
         try:
             return _krx(years)
