@@ -70,11 +70,12 @@ async function fetchJSON(url) {
 async function loadMarket(m, force = false) {
   if (S.data[m] && !force) return S.data[m];
   try {
-    const [latest, history, ranks] = await Promise.all([
+    const [latest, history, ranks, prices] = await Promise.all([
       fetchJSON(`data/${m}/latest.json`), fetchJSON(`data/${m}/history.json`),
       fetchJSON(`data/${m}/ranks.json`).catch(() => ({})),
+      fetchJSON(`data/${m}/prices.json`).catch(() => null),
     ]);
-    S.data[m] = { latest, history, ranks };
+    S.data[m] = { latest, history, ranks, prices };
   } catch (e) {
     S.data[m] = { missing: true };
   }
@@ -163,7 +164,18 @@ function priceSeries(d, t) {
   const h = d.history; const arr = h.close?.[t]; if (!arr) return [];
   return h.dates.map((dt, i) => [dt, arr[i]]).filter(([, v]) => v != null);
 }
+// 실시간 가격은 마지막 분석보다 나중에 받은 것만 쓴다 (그 전 것은 종가보다 오래됨)
+function liveOK(d) { return !!(d.prices && d.prices.generated_at > d.latest.generated_at); }
+function live(d, t) { return liveOK(d) ? d.prices.prices?.[t] || null : null; }
+const kstTime = (iso) => new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
+const kstDay = (iso) => new Date(iso).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
+function todayChip(d, t) {
+  const l = live(d, t);
+  return l && l.change_pct != null ? ` <small class="${cls(l.change_pct)}">오늘 ${pct(l.change_pct)}</small>` : "";
+}
 function currentPrice(d, t) {
+  const l = live(d, t);
+  if (l) return l.price;
   const s = d.latest.stocks[t]?.close;
   if (s != null) return s;
   const ps = priceSeries(d, t); return ps.length ? ps[ps.length - 1][1] : null;
@@ -300,7 +312,7 @@ function stockSheet(d, t) {
     <h1 id="sheet-title">${esc(name)} <small>${esc(t)}</small></h1>
     ${s ? `<p class="lead">오늘 순위 <b class="num">${s.rank}위</b> / ${Object.keys(L.stocks).length}종목 (상위 ${Math.max(1, Math.round((1 - s.pct) * 100))}%)</p>${gauge(s.pct)}` : `<p class="lead">지금은 순위 대상이 아니에요.</p>`}
     <div class="kv">
-      <div><span>현재가</span><b class="num">${money(currentPrice(d, t))}</b></div>
+      <div><span>현재가${live(d, t) ? ` (${kstTime(d.prices.generated_at)})` : ""}</span><b class="num">${money(currentPrice(d, t))}</b>${todayChip(d, t)}</div>
       <div><span>변동성(연)</span><b class="num">${s ? pct(s.vol_60, 0, false) : "-"}</b></div>
       <div><span>1개월</span><b class="num ${cls(s?.ret_1m)}">${pct(s?.ret_1m)}</b></div>
       <div><span>6개월</span><b class="num ${cls(s?.ret_6m)}">${pct(s?.ret_6m)}</b></div>
@@ -352,7 +364,7 @@ function renderMine(d) {
     return `<button class="hold" data-open-holding="${esc(h.id)}">
       <div class="hold-head"><span class="name">${esc(h.name)}</span><span class="ret num ${cls(v.ret)}">${pct(v.ret)}</span></div>
       <dl>
-        <div><dt>현재가</dt><dd class="num">${money(v.cur)}</dd></div>
+        <div><dt>현재가</dt><dd class="num">${money(v.cur)}${todayChip(d, h.ticker)}</dd></div>
         <div><dt>시장 평균은</dt><dd class="num ${cls(v.mkt)}">${pct(v.mkt)}</dd></div>
         <div><dt>오늘 순위</dt><dd class="num">${v.st ? `상위 ${Math.max(1, Math.round((1 - v.st.pct) * 100))}%` : "대상 밖"}</dd></div>
       </dl>
@@ -384,7 +396,7 @@ function holdingSheet(d, h) {
     <p class="lead">${fmtDate(h.buy_date)} 매수${closed ? `, ${fmtDate(h.sell_date)} 매도` : ""} (${v.held}일)${h.memo ? `<br>메모: ${esc(h.memo)}` : ""}</p>
     <div class="kv">
       <div><span>${closed ? "최종 수익률" : "수익률"}</span><b class="num ${cls(v.ret)}">${pct(v.ret)}</b></div>
-      <div><span>${closed ? "판 가격" : "현재가"}</span><b class="num">${money(v.cur)}</b></div>
+      <div><span>${closed ? "판 가격" : "현재가"}</span><b class="num">${money(v.cur)}</b>${closed ? "" : todayChip(d, h.ticker)}</div>
       <div><span>산 가격 × 수량</span><b class="num" style="font-size:15px">${money(h.buy_price)} × ${h.qty}</b></div>
       <div><span>${closed ? "손익" : "평가 손익"}</span><b class="num ${cls(v.ret)}">${v.cur != null ? money((v.cur - h.buy_price) * h.qty) : "-"}</b></div>
     </div>
@@ -514,7 +526,9 @@ async function render() {
     view.innerHTML = `<div class="empty"><b>아직 분석 결과가 없어요</b>처음 설정한 직후라면 설정에서 "분석 시작"을 눌러 주세요. 첫 분석은 10~20분 걸려요.<div class="actions"><button class="btn primary" data-goto="settings">설정으로 가기</button></div></div>`;
     return;
   }
-  $("#asof").innerHTML = `${fmtDate(d.latest.asof)} 종가 기준`;
+  $("#asof").innerHTML = liveOK(d)
+    ? `순위: ${fmtDate(d.latest.asof)} 종가<br>가격: ${kstDay(d.prices.generated_at)} ${kstTime(d.prices.generated_at)}`
+    : `${fmtDate(d.latest.asof)} 종가 기준`;
   if (S.tab === "picks") view.innerHTML = renderPicks(d);
   else if (S.tab === "mine") view.innerHTML = renderMine(d);
   else view.innerHTML = renderRecord(d);
@@ -669,6 +683,64 @@ function setPtr(dist, text) {
   if (text) ptrEl.querySelector(".ptr-text").textContent = text;
 }
 
+// ---------- 실시간 가격 요청 ----------
+const LIVE_TIMEOUT = 5 * 60e3;
+let livePending = null; // {market, t0, timer}
+
+function liveBar(text) {
+  let el = $("#livebar");
+  if (!text) { el?.remove(); return; }
+  if (!el) { el = document.createElement("div"); el.id = "livebar"; el.className = "livebar"; el.setAttribute("role", "status"); $(".top").after(el); }
+  el.textContent = text;
+}
+
+async function fetchPricesViaApi(m) {
+  const c = cfg();
+  const f = await gh(`/repos/${c.owner}/${c.repo}/contents/docs/data/${m}/prices.json?t=${Date.now()}`);
+  return JSON.parse(b64decode(f.content));
+}
+
+async function requestLivePrices(m) {
+  if (livePending) { toast("실시간 가격을 받는 중이에요. 잠시만 기다려 주세요."); return; }
+  const c = cfg();
+  if (!c.token) { toast("실시간 가격은 설정에서 GitHub를 연결하면 쓸 수 있어요"); return; }
+  const t0 = new Date(Date.now() - 10e3).toISOString().slice(0, 19) + "Z"; // 시계 차이 여유
+  try {
+    const repo = await gh(`/repos/${c.owner}/${c.repo}`);
+    await gh(`/repos/${c.owner}/${c.repo}/actions/workflows/prices.yml/dispatches`, {
+      method: "POST", body: JSON.stringify({ ref: repo.default_branch || "main", inputs: { market: m } }),
+    });
+  } catch (e) {
+    toast(e.status === 403 || e.status === 404 ? "실시간 가격 요청 권한이 없어요. 토큰의 Actions 권한을 확인해 주세요." : `실시간 가격 요청 실패: ${e.message}`);
+    return;
+  }
+  const started = Date.now();
+  livePending = { market: m, t0 };
+  const tick = async () => {
+    if (!livePending) return;
+    const sec = Math.round((Date.now() - started) / 1000);
+    liveBar(`${m === "kr" ? "국내" : "미국"} 실시간 가격 받는 중… ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} (보통 1~2분)`);
+    if (Date.now() - started > LIVE_TIMEOUT) {
+      livePending = null; liveBar(null);
+      toast("실시간 가격을 받지 못했어요. 잠시 후 다시 당겨 주세요."); return;
+    }
+    if (sec >= 20 && sec % 8 < 1.1) {
+      try {
+        const p = await fetchPricesViaApi(m);
+        if (p.generated_at >= t0) {
+          livePending = null; liveBar(null);
+          if (S.data[m] && !S.data[m].missing) S.data[m].prices = p;
+          if (S.market === m && S.tab !== "settings" && $("#sheet").hidden) render();
+          toast(`${kstTime(p.generated_at)} 실시간 가격으로 바뀌었어요`);
+          return;
+        }
+      } catch {}
+    }
+    setTimeout(tick, 1000);
+  };
+  tick();
+}
+
 async function refreshAll() {
   if (ptr.busy) return;
   ptr.busy = true;
@@ -682,8 +754,9 @@ async function refreshAll() {
     if (cfg().token) await loadHoldings();
     await render();
     const after = S.data[S.market]?.latest?.generated_at;
-    toast(S.data[S.market]?.missing ? "아직 분석 결과가 없어요"
-      : before && after === before ? "이미 최신 결과예요" : `새로 불러왔어요 (${fmtDate(S.data[S.market].latest.asof)} 종가 기준)`);
+    if (S.data[S.market]?.missing) toast("아직 분석 결과가 없어요");
+    else if (cfg().token) requestLivePrices(S.market);
+    else toast(before && after === before ? "이미 최신 결과예요" : `새로 불러왔어요 (${fmtDate(S.data[S.market].latest.asof)} 종가 기준)`);
   } catch (e) {
     toast("새로고침하지 못했어요. 인터넷 연결을 확인해 주세요.");
   } finally {

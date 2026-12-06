@@ -1,0 +1,63 @@
+name: 실시간 가격 갱신
+
+# 사이트에서 '당겨서 새로고침'하면 실행돼요. 추천 순위는 그대로 두고 가격만 새로 받아요.
+on:
+  workflow_dispatch:
+    inputs:
+      market:
+        description: "kr=국내, us=미국, all=둘 다"
+        required: true
+        default: "all"
+        type: choice
+        options: [all, kr, us]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update-site
+  cancel-in-progress: false
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 라이브러리 설치
+        run: pip install pandas requests yfinance
+
+      - name: 가격 받기
+        run: python update_prices.py ${{ inputs.market }}
+
+      - name: 결과 저장
+        run: |
+          git config user.name "stock-bot"
+          git config user.email "stock-bot@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -q -m "실시간 가격 ($(TZ=Asia/Seoul date '+%m-%d %H:%M'))"
+          for i in 1 2 3; do
+            git pull --rebase -q && git push -q && exit 0
+            sleep 3
+          done
+          exit 1
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - name: 사이트 배포
+        id: deploy
+        uses: actions/deploy-pages@v4
