@@ -653,6 +653,66 @@ function bindSettings() {
   }).catch(() => {});
 }
 
+// ---------- 당겨서 새로고침 ----------
+// 화면 맨 위에서 아래로 끌어내렸다 놓으면 최신 분석 결과와 매수 기록을 다시 불러온다.
+const PTR_TRIGGER = 70;
+const ptr = { startY: null, dist: 0, busy: false };
+const ptrEl = document.createElement("div");
+ptrEl.className = "ptr"; ptrEl.setAttribute("aria-hidden", "true");
+ptrEl.innerHTML = '<span class="ptr-icon">↓</span><span class="ptr-text">당겨서 새로고침</span>';
+document.body.prepend(ptrEl);
+
+function setPtr(dist, text) {
+  ptrEl.style.transform = `translateY(${Math.min(dist, 110) - 60}px)`;
+  ptrEl.style.opacity = dist > 4 ? "1" : "0";
+  ptrEl.classList.toggle("ready", dist >= PTR_TRIGGER);
+  if (text) ptrEl.querySelector(".ptr-text").textContent = text;
+}
+
+async function refreshAll() {
+  if (ptr.busy) return;
+  ptr.busy = true;
+  ptrEl.classList.add("busy");
+  ptrEl.querySelector(".ptr-icon").textContent = "↻";
+  setPtr(PTR_TRIGGER, "불러오는 중…");
+  const before = S.data[S.market]?.latest?.generated_at;
+  try {
+    S.data = {};
+    await loadMarket(S.market, true);
+    if (cfg().token) await loadHoldings();
+    await render();
+    const after = S.data[S.market]?.latest?.generated_at;
+    toast(S.data[S.market]?.missing ? "아직 분석 결과가 없어요"
+      : before && after === before ? "이미 최신 결과예요" : `새로 불러왔어요 (${fmtDate(S.data[S.market].latest.asof)} 종가 기준)`);
+  } catch (e) {
+    toast("새로고침하지 못했어요. 인터넷 연결을 확인해 주세요.");
+  } finally {
+    ptr.busy = false;
+    ptrEl.classList.remove("busy");
+    ptrEl.querySelector(".ptr-icon").textContent = "↓";
+    setPtr(0, "당겨서 새로고침");
+  }
+}
+
+document.addEventListener("touchstart", (e) => {
+  if (ptr.busy || !$("#sheet").hidden || window.scrollY > 0 || e.touches.length !== 1) { ptr.startY = null; return; }
+  ptr.startY = e.touches[0].clientY; ptr.dist = 0;
+}, { passive: true });
+document.addEventListener("touchmove", (e) => {
+  if (ptr.startY == null) return;
+  const dy = e.touches[0].clientY - ptr.startY;
+  if (dy <= 0 || window.scrollY > 0) { ptr.dist = 0; setPtr(0); return; }
+  ptr.dist = dy * 0.5; // 손가락보다 천천히 따라오게
+  setPtr(ptr.dist, ptr.dist >= PTR_TRIGGER ? "놓으면 새로고침" : "당겨서 새로고침");
+  if (e.cancelable) e.preventDefault(); // 브라우저 기본 새로고침과 겹치지 않게
+}, { passive: false });
+document.addEventListener("touchend", () => {
+  if (ptr.startY == null) return;
+  const go = ptr.dist >= PTR_TRIGGER;
+  ptr.startY = null; ptr.dist = 0;
+  if (go) refreshAll(); else setPtr(0);
+});
+
 // ---------- 시작 ----------
 (async function start() {
   await render();
