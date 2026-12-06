@@ -1,28 +1,5 @@
-### naver integration 200 len=8771
-keys: ['stockEndType', 'itemCode', 'reutersCode', 'stockName', 'totalInfos', 'iconInfos', 'description', 'etfKeyIndicator', 'dealTrendInfos', 'researches', 'industryCode', 'industryCompareInfo', 'consensusInfo', 'shareholdersMeetingInfo', 'irScheduleInfo']
-totalInfos [{"code": "lastClosePrice", "key": "전일", "value": "201,000"}, {"code": "openPrice", "key": "시가", "value": "206,000", "compareToPreviousPrice": {"code": "2", "text": "상승", "name": "RISING"}}, {"code": "highPrice", "key": "고가", "value": "212,000", "compareToPreviousPrice": {"code": "2", "text": "상승", "name": "RISING"}}]
-industryCode "278"
-dealTrendInfos [{"itemCode": "005930", "bizdate": "20261204", "foreignerPureBuyQuant": "-1,445,033", "foreignerHoldRatio": "46.03%", "organPureBuyQuant": "+1,871,819", "individualPureBuyQuant": "-358,463", "closePrice": "190,900", "compareToPreviousClosePrice": "-10,100", "compareToPreviousPrice": {"code": "5", "text": "하락", "name": "FALLING"}, "accumulatedTradingVolume": "26,062,392"}, {"itemCode": "005930", "bizdate": "20261203", "foreignerPureBuyQuant": "+1,468,553", "foreignerHoldRatio": "46.06%", "organPureBuyQuant": "+1,366,556", "individualPureBuyQuant": "-2,703,671", "closePrice": "200,000", "compare
-### naver trend 200 len=3470
-list 10 [{"itemCode": "005930", "bizdate": "20261204", "foreignerPureBuyQuant": "-1,445,033", "foreignerHoldRatio": "46.03%", "organPureBuyQuant": "+1,871,819", "individualPureBuyQuant": "-358,463", "closePrice": "190,900", "compareToPreviousClosePrice": "-10,100", "compareToPreviousPrice": {"code": "5", "text": "하락", "name": "FALLING"}, "accumulatedTradingVolume": "26,062,392"}, {"itemCode": "005930", "bizdate": "20261203", "foreignerPureBuyQuant": "+1,468,553", "foreignerHoldRatio": "46.06%", "organPureBuyQuant": "+1,366,556", "individualPureBuyQuant": "-2,703,671", "closePrice": "200,000", "compareToPreviousClosePrice": "4,500", "compareToPreviousPrice": {"code": "2", "text": "상승", "name": "RISING"}, "accumulatedTradingVolume": "14,065,306"}]
-### naver trend2 200 len=3470
-list 10 [{"itemCode": "005930", "bizdate": "20261204", "foreignerPureBuyQuant": "-1,445,033", "foreignerHoldRatio": "46.03%", "organPureBuyQuant": "+1,871,819", "individualPureBuyQuant": "-358,463", "closePrice": "190,900", "compareToPreviousClosePrice": "-10,100", "compareToPreviousPrice": {"code": "5", "text": "하락", "name": "FALLING"}, "accumulatedTradingVolume": "26,062,392"}, {"itemCode": "005930", "bizdate": "20261203", "foreignerPureBuyQuant": "+1,468,553", "foreignerHoldRatio": "46.06%", "organPureBuyQuant": "+1,366,556", "individualPureBuyQuant": "-2,703,671", "closePrice": "200,000", "compareToPreviousClosePrice": "4,500", "compareToPreviousPrice": {"code": "2", "text": "상승", "name": "RISING"}, "accumulatedTradingVolume": "14,065,306"}]
-### naver investor 404 len=139
-keys: ['timestamp', 'status', 'error', 'message', 'path']
-### naver frgn html 200 len=89172
-<!DOCTYPE html><html lang="ko" class="" data-theme="light"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="viewport" content="width=1366, initial-scale=1.0, user-scalable=yes"/><link rel="stylesheet" href="https://financial-vn.pstatic.net
-### naver industry 200 len=6809
-keys: ['stockListSortType', 'stocks', 'groupInfo', 'totalCount', 'page', 'pageSize', 'localOpenTimeDesc', 'marketStatus']
-### sec frames 403 len=4818
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"> <html xmlns="http://www.w3.org/1999/xhtml"> <head> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /> <title>SEC.gov | Your Request Originates from an Undeclar
-### sec frames shares 403 len=4818
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"> <html xmlns="http://www.w3.org/1999/xhtml"> <head> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /> <title>SEC.gov | Your Request Originates from an Undeclar
-### sec tickers 403 len=1925
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"> <html xmlns="http://www.w3.org/1999/xhtml"> <head> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /> <title>SEC.gov | Request Rate Threshold Exceeded</title> 
-### sp500 hist 200 len=5530907
-date,tickers 1996-01-02,"AAL,AAMRQ,AAPL,ABI,ABS,ABT,ABX,ACKH,ACV,ADM,ADP,ADSK,AEE,AEP,AET,AGC,AGN,AHM,AIG,AIT,AL,ALL,AM,AMAT,AMD,AMGN,AMH,AMP,AN,ANDW,ANV,APD,AR,ARC,ARNC,AS,ASC,ASH,AT,ATI,AVP,AVY,AXP,AZA.A,BA,BAC,BAX,BBI,BC,BCO,BCR,BDK,BDX,BEAM,BEV,BF.B,BFI,BFO,BGG,BHGE,BHMSQ,BK,BKB,BLL,BLS,BLY,BMET
-### KRX-DESC (2880, 11) ['Code', 'Name', 'Market', 'Sector', 'Industry', 'Products', 'ListingDate', 'SettleMonth', 'Representative', 'HomePage', 'Region']
-     Code    Name  Market Sector                               Industry             Products ListingDate SettleMonth          Representative                       HomePage Region
-0  060310      3S  KOSDAQ  벤처기업부  측정, 시험, 항해, 제어 및 기타 정밀기기 제조업; 광학기기 제외          반도체 웨이퍼 캐리어  2002-04-23         03월                     정완영           http://www.3sref.com  서울특별시
-1  095570  AJ네트웍스   KOSPI    NaN                        산업용 기계 및 장비 임대업  렌탈(파렛트, OA장비, 건설장비)  2015-08-21         12월                문지회, 곽정호         http://www.ajnet.co.kr  서울특별시
-2  006840   AK홀딩스   KOSPI    NaN                                 기타 금융업                 지주사업  1999-08-11         12월  고준, 채형석, 채동석 (각자 대표이사)  http://www.aekyunggroup.co.kr  서울특별시
+### pageSize=60 200 n=60 first=20261204 last=20260908
+### pageSize=200 400 ''
+### pageSize=1000 400 ''
+### pageSize=60&bizdate=20180105 200 n=60 first=20180104 last=20171010
+### pageSize=60&page=50 200 n=60 first=20261204 last=20260908
