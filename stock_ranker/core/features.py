@@ -100,7 +100,7 @@ def _rank(df: pd.DataFrame, col: str, sectors: pd.Series | None) -> pd.Series:
 
 
 def build_dataset(md: MarketData, dates: list[pd.Timestamp] | None = None, train_freq: str = "M",
-                  neutralize: bool = False) -> pd.DataFrame:
+                  neutralize: bool = False, horizon: int = H) -> pd.DataFrame:
     """(date, ticker) 인덱스의 표를 만든다.
 
     열: 원래 특징값, r_<특징> (날짜별 종목 간 백분위 0~1), fwd_ret, fwd_excess,
@@ -115,7 +115,7 @@ def build_dataset(md: MarketData, dates: list[pd.Timestamp] | None = None, train
     sample = sorted(rebal_set | (set(weekly_dates(idx)) if train_freq == "W" else set()))
     feats = _price_features(close, value)
     c = close.ffill(limit=5)
-    fwd = c.shift(-H) / c - 1
+    fwd = c.shift(-horizon) / c - 1
     sectors = pd.Series(md.sectors) if (neutralize and getattr(md, "sectors", None)) else None
 
     fund = md.fundamentals
@@ -144,7 +144,7 @@ def build_dataset(md: MarketData, dates: list[pd.Timestamp] | None = None, train
                 for col in fund_cols:
                     df[col] = np.nan
         df["fwd_ret"] = fwd.loc[d, members]
-        df["label_end"] = idx[pos + H] if pos + H < len(idx) else pd.NaT
+        df["label_end"] = idx[pos + horizon] if pos + horizon < len(idx) else pd.NaT
         df["label_end"] = pd.to_datetime(df["label_end"])
         df.loc[df["fwd_ret"].isna(), "label_end"] = pd.NaT
         known = df["fwd_ret"].notna()

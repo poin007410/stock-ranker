@@ -38,6 +38,10 @@ VARIANTS = {
     "extra":          (dict(train_freq="M", neutralize=False, extra=True), ["점수표", "머신러닝"]),
     "extra_weekly":   (dict(train_freq="W", neutralize=False, extra=True), ["머신러닝", "머신러닝(순위)"]),
     "extra_neutral_weekly": (dict(train_freq="W", neutralize=True, extra=True), ["머신러닝", "머신러닝(순위)"]),
+    # 3개월(63거래일) 보유를 예측. 월마다 고르므로 보유 기간이 겹쳐서 수익률 숫자는 참고만, 예측 상관(IC)으로 비교.
+    "h63":            (dict(train_freq="M", neutralize=False, extra=False, horizon=63), ["점수표", "머신러닝"]),
+    "h63_weekly":     (dict(train_freq="W", neutralize=False, extra=False, horizon=63), ["머신러닝", "머신러닝(순위)"]),
+    "h63_extra_weekly": (dict(train_freq="W", neutralize=False, extra=True, horizon=63), ["머신러닝", "머신러닝(순위)"]),
 }
 FACTORIES = {"점수표": FactorModel, "머신러닝": LGBModel, "머신러닝(순위)": LGBRankModel}
 
@@ -86,12 +90,13 @@ def main():
         if cfg["extra"] and extra is None and base_fund is None:
             print(f"[{v}] 추가 데이터 없음, 건너뜀")
             continue
-        key = (cfg["train_freq"], cfg["neutralize"], cfg["extra"])
+        hz = cfg.get("horizon", 21)
+        key = (cfg["train_freq"], cfg["neutralize"], cfg["extra"], hz)
         if key not in cache:
             md.fundamentals = (pd.concat([base_fund, extra], axis=1) if base_fund is not None and extra is not None
                                else (extra if cfg["extra"] else base_fund)) if cfg["extra"] else base_fund
             t1 = time.time()
-            cache = {key: build_dataset(md, train_freq=cfg["train_freq"], neutralize=cfg["neutralize"])}
+            cache = {key: build_dataset(md, train_freq=cfg["train_freq"], neutralize=cfg["neutralize"], horizon=hz)}
             print(f"[{v}] 데이터셋 {len(cache[key])}행 ({time.time() - t1:.0f}초)", flush=True)
         ds = cache[key]
         for m in models:
