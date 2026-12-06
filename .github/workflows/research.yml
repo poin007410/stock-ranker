@@ -1,0 +1,53 @@
+name: 정확도 연구 (비교 실험)
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "probe=데이터 소스 확인, kr/us=비교 실험"
+        required: true
+        default: "probe"
+      variants:
+        description: "실험할 변형 (쉼표로, 비우면 전부)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: research
+  cancel-in-progress: false
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: 실행
+        env:
+          KRX_ID: ${{ secrets.KRX_ID }}
+          KRX_PW: ${{ secrets.KRX_PW }}
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: |
+          if [ "${{ inputs.task }}" = "probe" ]; then
+            python research/probe.py | tee research/probe.txt
+          else
+            python research/run.py ${{ inputs.task }} --variants "${{ inputs.variants }}"
+          fi
+      - name: 결과 저장
+        if: always()
+        run: |
+          git config user.name "stock-bot"
+          git config user.email "stock-bot@users.noreply.github.com"
+          git add research
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -q -m "연구 결과 (${{ inputs.task }})"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 3; done
+          exit 1
