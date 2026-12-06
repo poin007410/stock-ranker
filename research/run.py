@@ -35,7 +35,7 @@ VARIANTS = {
     "weekly_ranker":  (dict(train_freq="W", neutralize=False, extra=False), ["머신러닝(순위)"]),
     "neutral":        (dict(train_freq="M", neutralize=True, extra=False), ["점수표", "머신러닝"]),
     "neutral_weekly": (dict(train_freq="W", neutralize=True, extra=False), ["머신러닝", "머신러닝(순위)"]),
-    "extra":          (dict(train_freq="M", neutralize=False, extra=True), ["점수표", "머신러닝"]),
+    "extra":          (dict(train_freq="M", neutralize=False, extra=True), ["추가지표만", "점수표", "머신러닝"]),
     "extra_weekly":   (dict(train_freq="W", neutralize=False, extra=True), ["머신러닝", "머신러닝(순위)"]),
     "extra_neutral_weekly": (dict(train_freq="W", neutralize=True, extra=True), ["머신러닝", "머신러닝(순위)"]),
     # 3개월(63거래일) 보유를 예측. 월마다 고르므로 보유 기간이 겹쳐서 수익률 숫자는 참고만, 예측 상관(IC)으로 비교.
@@ -43,14 +43,25 @@ VARIANTS = {
     "h63_weekly":     (dict(train_freq="W", neutralize=False, extra=False, horizon=63), ["머신러닝", "머신러닝(순위)"]),
     "h63_extra_weekly": (dict(train_freq="W", neutralize=False, extra=True, horizon=63), ["머신러닝", "머신러닝(순위)"]),
 }
-FACTORIES = {"점수표": FactorModel, "머신러닝": LGBModel, "머신러닝(순위)": LGBRankModel}
+class RevisionFactor(FactorModel):
+    """추가 데이터만으로 만든 단순 점수 (신호 자체가 있는지 보기 위함)."""
+    name = "추가지표만"
+    COMPONENTS = [("ana_net", +1), ("ana_pt_chg", +1), ("frgn_flow_20", +1), ("organ_flow_20", +1)]
+
+
+FACTORIES = {"점수표": FactorModel, "머신러닝": LGBModel, "머신러닝(순위)": LGBRankModel,
+             "추가지표만": RevisionFactor}
 
 
 def load(market: str):
     if market == "us":
-        from stock_ranker.markets import us
+        from stock_ranker.markets import us, us_analyst
         md = us.load_pit(YEARS)
-        return md, None
+        hist = us_analyst.load_history(list(md.close.columns))
+        dates = sorted(set(rebalance_dates(md.close.index)) | set(weekly_dates(md.close.index)))
+        extra = us_analyst.analyst_features(hist, dates)
+        print(f"애널리스트 기록 {len(hist)}건, 지표 {len(extra)}행", flush=True)
+        return md, extra
     from stock_ranker.markets import kr, kr_extra
     md = kr.load(YEARS)
     codes = list(md.close.columns)
