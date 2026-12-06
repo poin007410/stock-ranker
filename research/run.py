@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 
 from stock_ranker.core import backtest as bt  # noqa: E402
 from stock_ranker.core.features import build_dataset, rebalance_dates, weekly_dates  # noqa: E402
-from stock_ranker.core.models import FactorModel, LGBModel, LGBRankModel  # noqa: E402
+from stock_ranker.core.models import FactorModel, LGBModel, LGBRankModel, ValueQualityFactor  # noqa: E402
 
 TEST_MONTHS = 24
 YEARS = 12
@@ -51,10 +51,7 @@ class RevisionFactor(FactorModel):
     COMPONENTS = [("ana_net", +1), ("ana_pt_chg", +1), ("frgn_flow_20", +1), ("organ_flow_20", +1)]
 
 
-class ValueQualityFactor(FactorModel):
-    """실적 지표만: 저평가(이익·자산 대비) + 수익성."""
-    name = "가치+수익성"
-    COMPONENTS = [("earnings_yield", +1), ("book_yield", +1), ("roe", +1), ("op_margin", +1)]
+
 
 
 FACTORIES = {"점수표": FactorModel, "머신러닝": LGBModel, "머신러닝(순위)": LGBRankModel,

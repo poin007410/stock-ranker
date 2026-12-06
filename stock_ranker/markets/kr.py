@@ -155,7 +155,31 @@ def _krx(years: int) -> MarketData:
     )
 
 
-def load(years: int = 10) -> MarketData:
+def add_dart(md: MarketData) -> MarketData:
+    """DART 키가 있으면 실적 지표(가치·수익성)를 붙인다. 실패해도 그대로 진행."""
+    if not os.environ.get("DART_API_KEY"):
+        return md
+    try:
+        from . import dart, sec
+        from ..core.features import weekly_dates
+        codes = list(md.close.columns)
+        idx = md.close.index
+        years = list(range(idx[0].year - 1, idx[-1].year + 1))
+        print("[국내] DART 실적 받는 중...", flush=True)
+        raw = dart.load_annual(codes, years)
+        dates = sorted(set(rebalance_dates(idx)) | set(weekly_dates(idx)))
+        fund = sec.build_fundamentals(md.close, dates, {c: c for c in codes}, sec.annual_features(raw))
+        md.fundamentals = fund if md.fundamentals is None else md.fundamentals.join(
+            fund.drop(columns=[c for c in fund.columns if c in md.fundamentals.columns]), how="outer")
+        md.notes.append("DART 공시 실적(매출·이익·자산·자본)으로 저평가·수익성 지표를 계산했습니다. "
+                        "그해 실적은 다음 해 4월 10일부터 반영해 미래 정보가 섞이지 않게 했습니다.")
+    except Exception as e:
+        print(f"[국내] DART 실적 실패: {e}")
+        md.notes.append(f"DART 실적 지표를 받지 못해 제외했습니다: {e}")
+    return md
+
+
+def _load_prices(years: int = 10) -> MarketData:
     for k in ("KRX_ID", "KRX_PW"):  # 붙여넣을 때 섞인 앞뒤 공백·줄바꿈 제거
         if os.environ.get(k):
             os.environ[k] = os.environ[k].strip()
@@ -168,3 +192,7 @@ def load(years: int = 10) -> MarketData:
             md.notes.insert(0, f"KRX 확장 모드를 시도했지만 실패해 기본 모드로 실행했습니다: {e}")
             return md
     return _basic(years)
+
+
+def load(years: int = 10) -> MarketData:
+    return add_dart(_load_prices(years))

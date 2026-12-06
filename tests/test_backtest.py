@@ -61,6 +61,11 @@ def test_winner_by_ic():
     assert bt.pick_winner(s) == ("점수표", None)
 
 
+def test_medium_t_soft_warning():
+    name, warn = bt.pick_winner({"가치+수익성": {"ic_mean": 0.016, "ic_t": 1.3}})
+    assert name == "가치+수익성" and "약한 예측력" in warn
+
+
 def test_low_t_warns():
     s = {"점수표": {"ic_mean": 0.0105, "ic_t": 0.5}, "머신러닝": {"ic_mean": -0.01, "ic_t": -0.3}}
     name, warn = bt.pick_winner(s)

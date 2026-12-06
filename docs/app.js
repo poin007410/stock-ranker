@@ -447,10 +447,11 @@ function renderRecord(d) {
   const L = d.latest, names = Object.keys(L.summaries);
   const row = (label, f) => `<tr><td>${label}</td>${names.map((n) => `<td class="num">${f(L.summaries[n])}</td>`).join("")}</tr>`;
   const s0 = L.summaries[names[0]] || {};
-  const colors = { "점수표": "#2F6BDB", "머신러닝": "#0E6B61", "시장 평균": "#9AA4B2" };
+  const colors = { "점수표": "#2F6BDB", "머신러닝": "#0E6B61", "가치+수익성": "#B4570B", "시장 평균": "#9AA4B2" };
   const eq = L.equity || {};
-  const series = ["점수표", "머신러닝", "시장 평균"].filter((k) => eq[k]?.length).map((k) => ({
-    name: k, color: colors[k], dash: k === "시장 평균", points: eq.dates.map((dt, i) => [dt, (eq[k][i] - 1) * 100]),
+  const keys = [...names, "시장 평균"];
+  const series = keys.filter((k) => eq[k]?.length).map((k) => ({
+    name: k, color: colors[k] || "#7A4FB5", dash: k === "시장 평균", points: eq.dates.map((dt, i) => [dt, (eq[k][i] - 1) * 100]),
   }));
   return `
     <h1>과거에 얼마나 맞았나</h1>

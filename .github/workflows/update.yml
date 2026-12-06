@@ -64,6 +64,7 @@ jobs:
         env:
           KRX_ID: ${{ secrets.KRX_ID }}
           KRX_PW: ${{ secrets.KRX_PW }}
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
         run: python update_site.py ${{ steps.pick.outputs.market }}
 
       - name: 결과 저장
@@ -72,6 +73,7 @@ jobs:
           git config user.name "stock-bot"
           git config user.email "stock-bot@users.noreply.github.com"
           git add docs/data
+          if [ -d cache ]; then git add cache; fi
           if git diff --cached --quiet; then
             echo "변경 없음"
             exit 0

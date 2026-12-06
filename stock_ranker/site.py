@@ -17,7 +17,7 @@ import pandas as pd
 from .core import backtest as bt
 from .core.data import MarketData
 from .core.features import build_dataset
-from .core.models import FactorModel, LGBModel
+from .core.models import FactorModel, LGBModel, ValueQualityFactor
 
 MODELS = {"점수표": FactorModel, "머신러닝": LGBModel}
 HISTORY_DAYS = 260
@@ -90,13 +90,16 @@ def build_site_data(md: MarketData, out_dir: Path, top_n: int = 20, max_rank_day
     ds = build_dataset(md)
 
     results, summaries = {}, {}
-    for name, factory in MODELS.items():
+    models = dict(MODELS)
+    if md.fundamentals is not None and {"roe", "earnings_yield"} <= set(md.fundamentals.columns):
+        models["가치+수익성"] = ValueQualityFactor
+    for name, factory in models.items():
         print(f"[{md.market}] 과거 검증 중: {name}...")
         results[name] = bt.walk_forward(ds, factory, cost=md.cost, top_n=top_n)
         summaries[name] = bt.summarize(results[name])
     winner, warning = bt.pick_winner(summaries)
     print(f"[{md.market}] 사용할 방식: {winner}")
-    allrank = bt.score_latest(ds, MODELS[winner], md.names)
+    allrank = bt.score_latest(ds, models[winner], md.names)
     asof = pd.Timestamp(allrank["date"].iloc[0])
     last_close = md.close.ffill(limit=5).loc[asof]
 
