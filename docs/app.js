@@ -169,6 +169,16 @@ function liveOK(d) { return !!(d.prices && d.prices.generated_at > d.latest.gene
 function live(d, t) { return liveOK(d) ? d.prices.prices?.[t] || null : null; }
 const kstTime = (iso) => new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
 const kstDay = (iso) => new Date(iso).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
+// 받은 가격들의 실제 마지막 거래 시각과 장 마감 여부
+function liveStamp(p) {
+  const times = Object.values(p.prices || {}).map((x) => Date.parse(x.time)).filter((x) => !isNaN(x));
+  const last = times.length ? Math.max(...times) : Date.parse(p.generated_at);
+  const iso = new Date(last).toISOString();
+  const closed = p.market === "KR"
+    ? Object.values(p.prices || {}).some((x) => x.status && x.status !== "OPEN")
+    : Date.parse(p.generated_at) - last > 30 * 60e3;
+  return { text: `${kstDay(iso)} ${kstTime(iso)}${closed ? " (장 마감)" : ""}`, closed };
+}
 function todayChip(d, t) {
   const l = live(d, t);
   return l && l.change_pct != null ? ` <small class="${cls(l.change_pct)}">오늘 ${pct(l.change_pct)}</small>` : "";
@@ -312,7 +322,7 @@ function stockSheet(d, t) {
     <h1 id="sheet-title">${esc(name)} <small>${esc(t)}</small></h1>
     ${s ? `<p class="lead">오늘 순위 <b class="num">${s.rank}위</b> / ${Object.keys(L.stocks).length}종목 (상위 ${Math.max(1, Math.round((1 - s.pct) * 100))}%)</p>${gauge(s.pct)}` : `<p class="lead">지금은 순위 대상이 아니에요.</p>`}
     <div class="kv">
-      <div><span>현재가${live(d, t) ? ` (${kstTime(d.prices.generated_at)})` : ""}</span><b class="num">${money(currentPrice(d, t))}</b>${todayChip(d, t)}</div>
+      <div><span>현재가</span><b class="num">${money(currentPrice(d, t))}</b>${todayChip(d, t)}</div>
       <div><span>변동성(연)</span><b class="num">${s ? pct(s.vol_60, 0, false) : "-"}</b></div>
       <div><span>1개월</span><b class="num ${cls(s?.ret_1m)}">${pct(s?.ret_1m)}</b></div>
       <div><span>6개월</span><b class="num ${cls(s?.ret_6m)}">${pct(s?.ret_6m)}</b></div>
@@ -527,7 +537,7 @@ async function render() {
     return;
   }
   $("#asof").innerHTML = liveOK(d)
-    ? `순위: ${fmtDate(d.latest.asof)} 종가<br>가격: ${kstDay(d.prices.generated_at)} ${kstTime(d.prices.generated_at)}`
+    ? `순위: ${fmtDate(d.latest.asof)} 종가<br>가격: ${liveStamp(d.prices).text}`
     : `${fmtDate(d.latest.asof)} 종가 기준`;
   if (S.tab === "picks") view.innerHTML = renderPicks(d);
   else if (S.tab === "mine") view.innerHTML = renderMine(d);
@@ -731,7 +741,8 @@ async function requestLivePrices(m) {
           livePending = null; liveBar(null);
           if (S.data[m] && !S.data[m].missing) S.data[m].prices = p;
           if (S.market === m && S.tab !== "settings" && $("#sheet").hidden) render();
-          toast(`${kstTime(p.generated_at)} 실시간 가격으로 바뀌었어요`);
+          const st = liveStamp(p);
+          toast(st.closed ? `장이 닫혀 있어요. ${st.text.replace(" (장 마감)", "")} 마지막 가격으로 바꿨어요` : `${st.text} 실시간 가격으로 바뀌었어요`);
           return;
         }
       } catch {}
