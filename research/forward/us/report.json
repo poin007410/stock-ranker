@@ -1,0 +1,43 @@
+{
+ "recorded_days": 1,
+ "evaluable_days": 0,
+ "horizon": 21,
+ "signals": {
+  "rank_pct": {
+   "name": "모델 순위",
+   "days": 0,
+   "ic_mean": null,
+   "ic_t": null
+  },
+  "target_upside": {
+   "name": "목표주가 대비 상승 여력",
+   "days": 0,
+   "ic_mean": null,
+   "ic_t": null
+  },
+  "target_rev_20": {
+   "name": "목표주가 최근 변화",
+   "days": 0,
+   "ic_mean": null,
+   "ic_t": null
+  },
+  "rec": {
+   "name": "투자의견",
+   "days": 0,
+   "ic_mean": null,
+   "ic_t": null
+  },
+  "news_score": {
+   "name": "뉴스 긍정 점수",
+   "days": 0,
+   "ic_mean": null,
+   "ic_t": null
+  },
+  "news_n": {
+   "name": "뉴스 양",
+   "days": 0,
+   "ic_mean": null,
+   "ic_t": null
+  }
+ }
+}
