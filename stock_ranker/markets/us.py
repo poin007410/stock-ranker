@@ -82,7 +82,7 @@ def load_pit(years: int = 10) -> MarketData:
     return MarketData(
         market="US", close=close, value=close * vol, names=names,
         universe={d: [t for t in ts if t in close.columns] for d, ts in hist.items()},
-        cost=COST, failed=failed, sectors=sectors,
+        cost=COST, failed=0, sectors=sectors,  # 받지 못한 종목 수는 아래 설명에 이미 포함
         notes=[
             "각 시점에 실제로 S&P 500에 들어 있던 종목으로 검증했습니다. "
             f"구성 종목 기록은 공개 데이터셋 기준이며 {max(hist):%Y년 %m월 %d일}까지 반영돼 있어, 그 뒤의 편입·편출은 빠져 있을 수 있습니다.",

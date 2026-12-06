@@ -77,6 +77,7 @@ def summarize(res: pd.DataFrame) -> dict:
 
 
 WEAK_IC = 0.01
+WEAK_T = 1.0   # 예측 상관이 매달 꾸준했는지(t값). 1 미만이면 운과 구분 어려움
 
 
 def pick_winner(summaries: dict[str, dict]) -> tuple[str, str | None]:
@@ -87,8 +88,9 @@ def pick_winner(summaries: dict[str, dict]) -> tuple[str, str | None]:
         return "점수표", ("두 방식 모두 과거 검증에서 예측력이 확인되지 않았습니다. "
                        "기본값으로 점수표 결과를 보여주지만, 참고 가치가 낮습니다.")
     best = max(ok, key=lambda k: ok[k]["ic_mean"])
-    if ok[best]["ic_mean"] < WEAK_IC:
-        return best, ("과거 검증에서 예측력이 매우 약하게 나왔습니다(예측 상관 0.01 미만). "
+    t = ok[best].get("ic_t")
+    if ok[best]["ic_mean"] < WEAK_IC or t is None or pd.isna(t) or t < WEAK_T:
+        return best, ("과거 검증에서 예측력이 우연과 구분되지 않을 만큼 약하게 나왔습니다. "
                       "순위는 참고만 하시고, 이 순위만 믿고 투자하지 마세요.")
     return best, None
 

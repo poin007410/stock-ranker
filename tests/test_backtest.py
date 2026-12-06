@@ -56,9 +56,15 @@ def test_winner_fallback_when_no_positive_ic():
 
 
 def test_winner_by_ic():
-    s = {"점수표": {"ic_mean": 0.04, "ann_excess": 0.03},
-         "머신러닝": {"ic_mean": 0.03, "ann_excess": 0.30}}
+    s = {"점수표": {"ic_mean": 0.04, "ic_t": 2.5, "ann_excess": 0.03},
+         "머신러닝": {"ic_mean": 0.03, "ic_t": 2.0, "ann_excess": 0.30}}
     assert bt.pick_winner(s) == ("점수표", None)
+
+
+def test_low_t_warns():
+    s = {"점수표": {"ic_mean": 0.0105, "ic_t": 0.5}, "머신러닝": {"ic_mean": -0.01, "ic_t": -0.3}}
+    name, warn = bt.pick_winner(s)
+    assert name == "점수표" and "우연" in warn
 
 
 def test_weak_ic_warns():
