@@ -19,8 +19,9 @@ def _spearman(a: pd.Series, b: pd.Series) -> float:
 
 def walk_forward(ds: pd.DataFrame, model_factory, cost: float, top_n: int = 20,
                  min_train_months: int = MIN_TRAIN_MONTHS, retrain_every: int = 12) -> pd.DataFrame:
+    rebal = ds["is_rebal"] if "is_rebal" in ds.columns else pd.Series(True, index=ds.index)
     dates = [d for d in ds.index.get_level_values(0).unique()
-             if ds.loc[d, "fwd_ret"].notna().any()]
+             if rebal.loc[d].iloc[0] and ds.loc[d, "fwd_ret"].notna().any()]
     rows, model, last_fit, prev = [], None, None, set()
     for i, d in enumerate(dates):
         if i < min_train_months:

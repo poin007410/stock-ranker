@@ -84,3 +84,30 @@ def test_pure_noise_market_shows_no_fake_skill():
     for factory in (FactorModel, LGBModel):
         s = bt.summarize(bt.walk_forward(ds, factory, cost=0.0, top_n=20))
         assert abs(s["ic_mean"]) < 0.03, (factory.name, s)
+
+
+def test_weekly_training_rows_but_monthly_evaluation():
+    md = make_market(n_tickers=40, n_days=1300)
+    ds_m = build_dataset(md)
+    ds_w = build_dataset(md, train_freq="W")
+    assert len(ds_w) > 3 * len(ds_m)
+    a = bt.walk_forward(ds_m, FactorModel, cost=0.0, top_n=10)
+    b = bt.walk_forward(ds_w, FactorModel, cost=0.0, top_n=10)
+    assert list(a["date"]) == list(b["date"])
+
+
+def test_ranker_finds_signal():
+    from stock_ranker.core.models import LGBRankModel
+    ds = build_dataset(make_market(n_tickers=120, n_days=2200, signal=3.0, seed=1))
+    s = bt.summarize(bt.walk_forward(ds, LGBRankModel, cost=0.003, top_n=20))
+    assert s["ic_mean"] > 0.02
+
+
+def test_sector_neutral_ranks():
+    md = make_market(n_tickers=20, n_days=600)
+    md.sectors = {t: ("A" if i < 10 else "B") for i, t in enumerate(md.close.columns)}
+    md.close.iloc[:, 10:] *= np.linspace(1, 3, len(md.close))[:, None]  # B 업종 전체가 강하게 상승
+    ds = build_dataset(md, neutralize=True)
+    last = ds.loc[ds.index.get_level_values(0).max()]
+    a = last.loc[md.close.columns[:10], "r_ret_6m"]
+    assert a.max() == 1.0  # A 업종 안에서도 1등이 1.0

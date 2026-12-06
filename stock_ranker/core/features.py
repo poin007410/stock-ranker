@@ -35,6 +35,12 @@ FEATURE_TEXT = {
     "book_yield": ("자산 대비 저평가(PBR 낮음)", +1),
     "div_yield": ("배당수익률 높음", +1),
     "log_mcap": ("시가총액 큼", +1),
+    "roe": ("자기자본이익률(ROE) 높음", +1),
+    "gp_assets": ("자산 대비 총이익 높음", +1),
+    "op_margin": ("영업이익률 높음", +1),
+    "sales_growth": ("매출 성장", +1),
+    "asset_growth": ("자산을 과하게 늘리지 않음", -1),
+    "debt_ratio": ("부채비율 낮음", -1),
 }
 
 
@@ -73,28 +79,51 @@ def _price_features(close: pd.DataFrame, value: pd.DataFrame) -> dict[str, pd.Da
     return f
 
 
-def build_dataset(md: MarketData, dates: list[pd.Timestamp] | None = None) -> pd.DataFrame:
+def weekly_dates(index: pd.DatetimeIndex) -> list[pd.Timestamp]:
+    """매주 마지막 거래일."""
+    idx = pd.DatetimeIndex(index).sort_values()
+    return idx.to_series().groupby(idx.to_period("W")).max().tolist()
+
+
+def _rank(df: pd.DataFrame, col: str, sectors: pd.Series | None) -> pd.Series:
+    """종목 간 백분위. sectors가 있으면 같은 업종 안에서 (5종목 미만 업종은 전체 기준)."""
+    overall = df[col].rank(pct=True)
+    if sectors is None:
+        return overall
+    sec = sectors.reindex(df.index).fillna("기타")
+    within = df.groupby(sec)[col].rank(pct=True)
+    size = sec.map(sec.value_counts())
+    return within.where(size >= 5, overall)
+
+
+def build_dataset(md: MarketData, dates: list[pd.Timestamp] | None = None, train_freq: str = "M",
+                  neutralize: bool = False) -> pd.DataFrame:
     """(date, ticker) 인덱스의 표를 만든다.
 
     열: 원래 특징값, r_<특징> (날짜별 종목 간 백분위 0~1), fwd_ret, fwd_excess,
-    label_top(상위 20%면 1), label_end(라벨이 확정되는 날짜)."""
+    label_top(상위 20%면 1), label_q(초과수익 5분위 0~4), label_end(라벨이 확정되는 날짜),
+    is_rebal(평가·추천에 쓰는 월말 시점이면 True. 그 밖의 행은 학습에만 쓰임).
+    train_freq="W"면 매주 시점도 학습 표본으로 추가. neutralize=True면 업종 안에서 순위."""
     close = md.close.sort_index()
     value = md.value.reindex_like(close)
     idx = close.index
-    if dates is None:
-        dates = rebalance_dates(idx)
+    rebal = list(dates) if dates is not None else rebalance_dates(idx)
+    rebal_set = set(rebal)
+    sample = sorted(rebal_set | (set(weekly_dates(idx)) if train_freq == "W" else set()))
     feats = _price_features(close, value)
     c = close.ffill(limit=5)
     fwd = c.shift(-H) / c - 1
+    sectors = pd.Series(md.sectors) if (neutralize and getattr(md, "sectors", None)) else None
 
     fund = md.fundamentals
     fund_dates = sorted(fund.index.get_level_values(0).unique()) if fund is not None else []
-    fund_cols = [f for f in FUND_FEATURES if fund is not None and f in fund.columns]
+    fund_cols = [c_ for c_ in fund.columns if pd.api.types.is_numeric_dtype(fund[c_])] if fund is not None else []
 
     liq = value.rolling(60, min_periods=40).mean() if md.dynamic_top else None
 
     frames = []
-    for d in dates:
+    fi = 0
+    for d in sample:
         members = md.members(d)
         if liq is not None and members:
             members = liq.loc[d, members].dropna().nlargest(md.dynamic_top).index.tolist()
@@ -103,24 +132,30 @@ def build_dataset(md: MarketData, dates: list[pd.Timestamp] | None = None) -> pd
         pos = idx.get_loc(d)
         df = pd.DataFrame({k: v.loc[d, members] for k, v in feats.items()})
         if fund_cols:
-            prior = [fd for fd in fund_dates if fd <= d and (d - fd).days <= 45]
-            if prior:
-                fsub = fund.xs(prior[-1], level=0)[fund_cols]
-                df = df.join(fsub, how="left")
+            while fi + 1 < len(fund_dates) and fund_dates[fi + 1] <= d:
+                fi += 1
+            fd = fund_dates[fi] if fund_dates and fund_dates[fi] <= d else None
+            if fd is not None and (d - fd).days <= 45:
+                df = df.join(fund.xs(fd, level=0)[fund_cols], how="left")
             else:
                 for col in fund_cols:
                     df[col] = np.nan
         df["fwd_ret"] = fwd.loc[d, members]
         df["label_end"] = idx[pos + H] if pos + H < len(idx) else pd.NaT
+        df["label_end"] = pd.to_datetime(df["label_end"])
         df.loc[df["fwd_ret"].isna(), "label_end"] = pd.NaT
         known = df["fwd_ret"].notna()
         df["fwd_excess"] = df["fwd_ret"] - df.loc[known, "fwd_ret"].mean()
         thr = df.loc[known, "fwd_excess"].quantile(TOP_Q) if known.any() else np.nan
         df["label_top"] = np.where(known, (df["fwd_excess"] >= thr).astype(float), np.nan)
+        q = df.loc[known, "fwd_excess"].rank(pct=True)
+        df["label_q"] = np.nan
+        df.loc[known, "label_q"] = np.minimum((q * 5).astype(int), 4)
         for col in PRICE_FEATURES + fund_cols:
-            df[f"r_{col}"] = df[col].rank(pct=True)
+            df[f"r_{col}"] = _rank(df, col, sectors)
         df.index.name = "ticker"
         df["date"] = d
+        df["is_rebal"] = d in rebal_set
         frames.append(df.reset_index())
     out = pd.concat(frames, ignore_index=True).set_index(["date", "ticker"]).sort_index()
     return out

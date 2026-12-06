@@ -11,7 +11,7 @@ class FactorModel:
     """검증된 팩터의 백분위 평균: 모멘텀, 52주 고가 근접, 저변동성, (있으면) 가치."""
     name = "점수표"
     COMPONENTS = [("mom_12_1", +1), ("high_52w", +1), ("vol_60", -1),
-                  ("earnings_yield", +1), ("book_yield", +1)]
+                  ("earnings_yield", +1), ("book_yield", +1), ("roe", +1), ("gp_assets", +1)]
 
     def fit(self, train: pd.DataFrame) -> "FactorModel":
         return self
@@ -49,6 +49,25 @@ class LGBModel:
     def score(self, df: pd.DataFrame) -> np.ndarray:
         X = df.reindex(columns=self.cols)
         return self.model.predict_proba(X)[:, 1]
+
+
+class LGBRankModel(LGBModel):
+    """같은 날짜 안에서 종목 '순서'를 직접 맞히도록 학습 (lambdarank).
+    정답은 다음 한 달 초과수익의 5분위(0~4)."""
+    name = "머신러닝(순위)"
+
+    def fit(self, train: pd.DataFrame) -> "LGBRankModel":
+        from lightgbm import LGBMRanker
+        train = train[train["label_q"].notna()].sort_index(level=0)
+        self.cols = [c for c in feature_columns(train) if train[c].notna().mean() > 0.3]
+        groups = train.groupby(level=0, sort=False).size().values
+        p = {k: v for k, v in self.PARAMS.items()}
+        self.model = LGBMRanker(objective="lambdarank", **p)
+        self.model.fit(train[self.cols], train["label_q"].astype(int), group=groups)
+        return self
+
+    def score(self, df: pd.DataFrame) -> np.ndarray:
+        return self.model.predict(df.reindex(columns=self.cols))
 
 
 def _make_classifier(params: dict):
