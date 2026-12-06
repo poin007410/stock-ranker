@@ -84,7 +84,8 @@ def load_pit(years: int = 10) -> MarketData:
         universe={d: [t for t in ts if t in close.columns] for d, ts in hist.items()},
         cost=COST, failed=failed, sectors=sectors,
         notes=[
-            "각 시점에 실제로 S&P 500에 들어 있던 종목으로 검증했습니다.",
+            "각 시점에 실제로 S&P 500에 들어 있던 종목으로 검증했습니다. "
+            f"구성 종목 기록은 공개 데이터셋 기준이며 {max(hist):%Y년 %m월 %d일}까지 반영돼 있어, 그 뒤의 편입·편출은 빠져 있을 수 있습니다.",
             f"이미 상장폐지돼 주가를 받을 수 없는 종목 {failed}개는 빠져 있어, 과거 성과가 약간 좋게 나올 수 있습니다.",
         ],
     )

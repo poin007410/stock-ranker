@@ -30,7 +30,7 @@ def load_market(market: str, years: int, demo: bool):
         from stock_ranker.markets import kr
         return kr.load(years)
     from stock_ranker.markets import us
-    return us.load(years)
+    return us.load(years, pit=True)
 
 
 def main(argv=None):

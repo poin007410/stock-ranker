@@ -47,7 +47,7 @@ def get_data(market: str, years: int, refresh: bool, demo: bool):
         md = kr.load(years)
     else:
         from stock_ranker.markets import us
-        md = us.load(years)
+        md = us.load(years, pit=True)
     common.save_cache(cache_dir, market, md)
     return md
 
