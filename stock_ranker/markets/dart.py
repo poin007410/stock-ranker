@@ -37,23 +37,32 @@ def _amount(x):
 
 
 _warned = set()
+_fails: dict[str, int] = {}
+MAX_FAILS = 15  # 같은 종류 요청이 연속으로 이만큼 실패하면 그 요청은 포기
 
 
 def _getjson(session, path: str, params: dict) -> dict | None:
     """DART 요청. JSON이 아니면 응답 앞부분을 한 번 기록하고 재시도."""
-    for attempt in range(3):
+    if _fails.get(path, 0) >= MAX_FAILS:
+        return None
+    for attempt in range(2):
         try:
             r = session.get(f"{BASE}/{path}", params={"crtfc_key": _key(), **params}, timeout=30)
-        except Exception as e:
-            time.sleep(2 + attempt)
+        except Exception:
+            time.sleep(1)
             continue
         try:
-            return r.json()
+            j = r.json()
+            _fails[path] = 0
+            return j
         except ValueError:
             if path not in _warned:
                 _warned.add(path)
                 print(f"  DART {path} 응답이 JSON이 아님 (HTTP {r.status_code}): {r.text[:200]!r}", flush=True)
-            time.sleep(2 + attempt)
+            time.sleep(1)
+    _fails[path] = _fails.get(path, 0) + 1
+    if _fails[path] == MAX_FAILS:
+        print(f"  DART {path} 연속 실패 {MAX_FAILS}회 → 이 요청은 건너뜁니다", flush=True)
     return None
 
 
@@ -112,6 +121,7 @@ def fetch_year(session, corp_map: dict[str, str], codes: list[str], year: int) -
             if "보통" in str(r.get("se", "")):
                 shares[c] = _amount(r.get("istc_totqy"))
         time.sleep(0.12)
+    print(f"  DART {year}년: 재무 {len(df)}종목, 주식수 {len(shares)}종목", flush=True)
     df = df.reindex(sorted(set(df.index) | set(shares)))
     df["shares"] = pd.Series(shares)
     return df.assign(year=year)
