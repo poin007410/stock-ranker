@@ -36,9 +36,32 @@ def _amount(x):
         return np.nan
 
 
+_warned = set()
+
+
+def _getjson(session, path: str, params: dict) -> dict | None:
+    """DART 요청. JSON이 아니면 응답 앞부분을 한 번 기록하고 재시도."""
+    for attempt in range(3):
+        try:
+            r = session.get(f"{BASE}/{path}", params={"crtfc_key": _key(), **params}, timeout=30)
+        except Exception as e:
+            time.sleep(2 + attempt)
+            continue
+        try:
+            return r.json()
+        except ValueError:
+            if path not in _warned:
+                _warned.add(path)
+                print(f"  DART {path} 응답이 JSON이 아님 (HTTP {r.status_code}): {r.text[:200]!r}", flush=True)
+            time.sleep(2 + attempt)
+    return None
+
+
 def corp_codes(session) -> dict[str, str]:
     """종목코드(6자리) → DART 고유번호."""
     r = session.get(f"{BASE}/corpCode.xml", params={"crtfc_key": _key()}, timeout=60)
+    if not r.content.startswith(b"PK"):
+        raise RuntimeError(f"DART 고유번호 목록을 받지 못함: {r.text[:200]}")
     z = zipfile.ZipFile(io.BytesIO(r.content))
     root = ElementTree.fromstring(z.read(z.namelist()[0]))
     out = {}
@@ -67,11 +90,13 @@ def parse_multi(rows: list[dict]) -> pd.DataFrame:
 def fetch_year(session, corp_map: dict[str, str], codes: list[str], year: int) -> pd.DataFrame:
     ids = [corp_map[c] for c in codes if c in corp_map]
     parts = []
-    for i in range(0, len(ids), 100):
-        j = session.get(f"{BASE}/fnlttMultiAcnt.json", timeout=30, params={
-            "crtfc_key": _key(), "corp_code": ",".join(ids[i:i + 100]), "bsns_year": str(year), "reprt_code": "11011"}).json()
-        if j.get("status") == "000":
+    for i in range(0, len(ids), 20):
+        j = _getjson(session, "fnlttMultiAcnt.json",
+                     {"corp_code": ",".join(ids[i:i + 20]), "bsns_year": str(year), "reprt_code": "11011"})
+        if j and j.get("status") == "000":
             parts.append(parse_multi(j.get("list", [])))
+        elif j and j.get("status") not in ("013",):  # 013 = 데이터 없음
+            print(f"  DART 주요계정 {year}년: {j.get('status')} {j.get('message')}", flush=True)
         time.sleep(0.2)
     df = pd.concat(parts) if parts else pd.DataFrame()
     # 발행주식수 (보통주)
@@ -79,10 +104,9 @@ def fetch_year(session, corp_map: dict[str, str], codes: list[str], year: int) -
     for c in codes:
         if c not in corp_map:
             continue
-        try:
-            j = session.get(f"{BASE}/stockTotqySttus.json", timeout=30, params={
-                "crtfc_key": _key(), "corp_code": corp_map[c], "bsns_year": str(year), "reprt_code": "11011"}).json()
-        except Exception:
+        j = _getjson(session, "stockTotqySttus.json",
+                     {"corp_code": corp_map[c], "bsns_year": str(year), "reprt_code": "11011"})
+        if not j:
             continue
         for r in j.get("list", []) if j.get("status") == "000" else []:
             if "보통" in str(r.get("se", "")):
