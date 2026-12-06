@@ -35,7 +35,9 @@ VARIANTS = {
     "weekly_ranker":  (dict(train_freq="W", neutralize=False, extra=False), ["머신러닝(순위)"]),
     "neutral":        (dict(train_freq="M", neutralize=True, extra=False), ["점수표", "머신러닝"]),
     "neutral_weekly": (dict(train_freq="W", neutralize=True, extra=False), ["머신러닝", "머신러닝(순위)"]),
-    "extra":          (dict(train_freq="M", neutralize=False, extra=True), ["추가지표만", "점수표", "머신러닝"]),
+    "extra":          (dict(train_freq="M", neutralize=False, extra=True), ["추가지표만", "가치+수익성", "점수표", "머신러닝"]),
+    "h63_extra":      (dict(train_freq="M", neutralize=False, extra=True, horizon=63), ["가치+수익성", "점수표"]),
+    "h126_extra":     (dict(train_freq="M", neutralize=False, extra=True, horizon=126), ["가치+수익성", "점수표"]),
     "extra_weekly":   (dict(train_freq="W", neutralize=False, extra=True), ["머신러닝", "머신러닝(순위)"]),
     "extra_neutral_weekly": (dict(train_freq="W", neutralize=True, extra=True), ["머신러닝", "머신러닝(순위)"]),
     # 3개월(63거래일) 보유를 예측. 월마다 고르므로 보유 기간이 겹쳐서 수익률 숫자는 참고만, 예측 상관(IC)으로 비교.
@@ -49,8 +51,14 @@ class RevisionFactor(FactorModel):
     COMPONENTS = [("ana_net", +1), ("ana_pt_chg", +1), ("frgn_flow_20", +1), ("organ_flow_20", +1)]
 
 
+class ValueQualityFactor(FactorModel):
+    """실적 지표만: 저평가(이익·자산 대비) + 수익성."""
+    name = "가치+수익성"
+    COMPONENTS = [("earnings_yield", +1), ("book_yield", +1), ("roe", +1), ("op_margin", +1)]
+
+
 FACTORIES = {"점수표": FactorModel, "머신러닝": LGBModel, "머신러닝(순위)": LGBRankModel,
-             "추가지표만": RevisionFactor}
+             "추가지표만": RevisionFactor, "가치+수익성": ValueQualityFactor}
 
 
 def load(market: str):
@@ -70,6 +78,14 @@ def load(market: str):
     flows = kr_extra.load_flows(codes, start)
     dates = sorted(set(rebalance_dates(md.close.index)) | set(weekly_dates(md.close.index)))
     extra = kr_extra.flow_features(flows, md.close, md.value, dates)
+    import os
+    if os.environ.get("DART_API_KEY"):
+        from stock_ranker.markets import dart, sec
+        years = list(range(md.close.index[0].year - 1, md.close.index[-1].year + 1))
+        raw = dart.load_annual(codes, years)
+        fund = sec.build_fundamentals(md.close, dates, {c: c for c in codes}, sec.annual_features(raw))
+        print(f"DART 실적 {len(raw)}건, 지표 {len(fund)}행", flush=True)
+        extra = pd.concat([extra, fund], axis=1)
     return md, extra
 
 

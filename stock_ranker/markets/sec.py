@@ -69,17 +69,20 @@ def ticker_to_cik(session=None) -> dict[str, int]:
 
 def annual_features(raw: pd.DataFrame) -> pd.DataFrame:
     """연도별 지표 (가격과 무관한 것). 인덱스 (cik, year)."""
-    raw = raw.sort_index()
+    raw = raw.sort_index().copy()
+    for col in ("ni", "rev", "gp", "op", "shares", "assets", "equity"):
+        if col not in raw:
+            raw[col] = np.nan
     prev = raw.groupby(level=0).shift(1)
     out = pd.DataFrame(index=raw.index)
-    eq = raw.get("equity")
+    eq = raw["equity"]
     out["roe"] = raw["ni"] / eq.where(eq > 0)
-    out["gp_assets"] = raw.get("gp") / raw["assets"]
-    out["op_margin"] = raw.get("op") / raw["rev"].where(raw["rev"] > 0)
+    out["gp_assets"] = raw["gp"] / raw["assets"]
+    out["op_margin"] = raw["op"] / raw["rev"].where(raw["rev"] > 0)
     out["sales_growth"] = raw["rev"] / prev["rev"].where(prev["rev"] > 0) - 1
     out["asset_growth"] = raw["assets"] / prev["assets"].where(prev["assets"] > 0) - 1
     out["debt_ratio"] = (raw["assets"] - eq) / raw["assets"]
-    out["ni"], out["equity"], out["shares"] = raw["ni"], eq, raw.get("shares")
+    out["ni"], out["equity"], out["shares"] = raw["ni"], eq, raw["shares"]
     return out.replace([np.inf, -np.inf], np.nan)
 
 
