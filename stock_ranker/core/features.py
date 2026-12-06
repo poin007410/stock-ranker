@@ -41,6 +41,9 @@ FEATURE_TEXT = {
     "sales_growth": ("매출 성장", +1),
     "asset_growth": ("자산을 과하게 늘리지 않음", -1),
     "debt_ratio": ("부채비율 낮음", -1),
+    "frgn_flow_20": ("최근 외국인 순매수", +1),
+    "organ_flow_20": ("최근 기관 순매수", +1),
+    "frgn_hold_chg_60": ("외국인 보유 비중 증가", +1),
 }
 
 
