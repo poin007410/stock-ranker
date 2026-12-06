@@ -1,0 +1,49 @@
+name: 매일 기록 (뉴스·애널리스트 전망)
+
+# 과거 데이터가 없는 신호(뉴스, 애널리스트 전망)를 매일 저장하고, 쌓인 기록으로 맞았는지 평가해요.
+on:
+  schedule:
+    - cron: "30 8 * * 1-5"    # 국내: 평일 17:30 (한국시간, 분석 갱신 후)
+    - cron: "40 22 * * 1-5"   # 미국: 화~토 07:40 (한국시간)
+  workflow_dispatch:
+    inputs:
+      market:
+        description: "kr 또는 us"
+        required: true
+        default: "kr"
+        type: choice
+        options: [kr, us]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: record
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install pandas requests yfinance
+      - name: 기록
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then M=${{ inputs.market }}
+          elif [ "${{ github.event.schedule }}" = "30 8 * * 1-5" ]; then M=kr
+          else M=us; fi
+          python record.py $M
+      - name: 저장
+        run: |
+          git config user.name "stock-bot"
+          git config user.email "stock-bot@users.noreply.github.com"
+          git add research/forward
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -q -m "매일 기록 ($(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M'))"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 3; done
+          exit 1
